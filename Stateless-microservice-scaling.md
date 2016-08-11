@@ -300,3 +300,7 @@ Now we can test from PowerShell our TokenGen app over SSL:
 [System.Net.ServicePointManager]::ServerCertificateValidationCallback = {$true}
 Invoke-RestMethod https://tokengen.local/api/token
 ```
+
+## Get the code
+
+The TokenGen project and all PowerShell scripts can be found in [v1.0.0 branch](https://github.com/stefanprodan/aspnetcore-dockerswarm/tree/v1.0.0)
