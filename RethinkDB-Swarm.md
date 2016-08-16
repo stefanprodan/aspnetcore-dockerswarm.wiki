@@ -54,7 +54,7 @@ Now we can also scale the primary node:
 docker service scale rdb-primary=2
 ```
 
-At this point we have 4 nodes in our cluster, two `rdb-primary` and two `rdb-secondary`. We can further scale any of these two services and they will all join our cluster. If a `rdb-primary` or `rdb-secondary` instance crashes the Docker Swarm will automatically start another node that will join our current cluster.
+At this point we have 4 nodes in our cluster, two `rdb-primary` and two `rdb-secondary`. We can further scale any of these two services and they will all join our cluster. If a `rdb-primary` or `rdb-secondary` instance crashes the Docker Swarm will automatically start another container that will join our current cluster.
 
 In order to finish our cluster setup we create a RethinkDB proxy node and expose port 8080 so we can access the admin UI:
 
