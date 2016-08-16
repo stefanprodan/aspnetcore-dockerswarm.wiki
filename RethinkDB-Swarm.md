@@ -1,7 +1,7 @@
 # Setting up a RethinkDB Cluster on Docker Swarm Mode
 
 RethinkDB is an open-source, scalable NoSQL database that can be easily deployed using Docker. 
-In this guide we will run a RethinkDB cluster on top of Docker Swarm and set it up in such a way to support automatic fail-over, scaling, replication and sharding.
+In this guide we will run a RethinkDB cluster on top of Docker Swarm and set it up in such a way to support scaling, replication, sharding and automatic fail-over.
 
 First we need to enable Swarm Mode on our docker machine then we will create a dedicated network for our RethinkDB cluster.
 
