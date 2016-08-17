@@ -307,7 +307,7 @@ public void Configure(IApplicationBuilder app, IHostingEnvironment env, ILoggerF
     //...
 
     store.InitializeDatabase();
-
 }
 ```
 
+When the `InitializeDatabase` runs, the tables are created by default with one shard and one replica. We've setup earlier a RethinkDB cluster with 4 nodes, to make our tables fault tolerant we need to replicate our data on all 4 nodes. After the database initialization we can call `store.Reconfigure(shards = 1, replicas = 4)`.
