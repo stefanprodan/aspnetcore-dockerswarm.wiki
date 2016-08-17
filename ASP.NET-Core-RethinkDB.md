@@ -160,7 +160,7 @@ Open `appsettings.json` and add the RethinkDB cluster connection data:
   }
 ```
 
-Now we can create a singleton instance of `RethinkDbConnectionFactory` in `Startup.cs`, since the `RethinkDb` connection is thread safe you should reuse the same connection across whole application. 
+Now we can create a singleton instance of `RethinkDbConnectionFactory` in `Startup.cs`. You should reuse the same connection across whole application since the `RethinkDb` connection is thread safe. 
 
 ```cs
 public void ConfigureServices(IServiceCollection services)
@@ -172,7 +172,7 @@ public void ConfigureServices(IServiceCollection services)
 }
 ```
 
-Now can test the connection inside `Startup.Configure` method:
+Test the connection inside `Startup.Configure` method:
 
 ```cs
 public void Configure(IApplicationBuilder app, IHostingEnvironment env, ILoggerFactory loggerFactory,
