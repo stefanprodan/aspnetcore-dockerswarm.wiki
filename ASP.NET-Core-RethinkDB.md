@@ -464,4 +464,95 @@ public List<IssuerStatus> GetIssuerStatus()
 }
 ```
 
-We are using the `Token.Issuer` secondary index to count all tokens belonging to the same issuer.
+Note are using the `Token.Issuer` secondary index to count all tokens belonging to the same issuer.
+
+We expose this report over the TokenGen API by creating `IssuerController`:
+
+```cs
+[Route("api/[controller]")]
+public class IssuerController : Controller
+{
+    private IRethinkDbStore _store;
+
+    public IssuerController(IRethinkDbStore store)
+    {
+        _store = store;
+    }
+
+    [HttpGet]
+    public dynamic Get()
+    {
+        return _store.GetIssuerStatus();
+    }
+}
+```
+
+## Load testing 
+
+Let's deploy the TokenGen app to docker swarm like we did in the previous guide. Create a Powershell script with the following content: 
+
+```bash
+# build tokengen image
+if(docker images -q tokengen-img){
+    "using existing tokengen image" 
+}else{
+    docker build -t tokengen-img -f TokenGen.dockerfile .
+}
+
+# create and start tokengen service
+docker service create --publish 5000:5000 --name tokengen --network rdb-net tokengen-img
+
+Start-Sleep -s 10
+
+# scale x3
+docker service scale tokengen=3
+```
+
+Note that we are using the `--network rdb-net` param, so our app service will share the same network with the RethinkDB cluster. Before running the script we have to add a new RethinkDB connection data to the `appsetting.json` file.
+When our app runs inside docker swarm, the address of the RethinkDB proxy should be the name of the proxy service `rdb-proxy`.
+Best is to create a dedicated entry for the staging environment like this:
+
+```json
+  "RethinkDbStaging": {
+    "Host": "rdb-proxy",
+    "Port": 28015,
+    "Timeout": 10,
+    "Database": "TokenStore"
+  }
+```
+
+Then modify the `Startup.cs` to load these options if environment is not development:
+
+```cs
+public void ConfigureServices(IServiceCollection services)
+{
+    //...
+
+    if (_env.IsDevelopment())
+    {
+        services.Configure<RethinkDbOptions>(Configuration.GetSection("RethinkDbDev"));
+    }
+    else
+    {
+        services.Configure<RethinkDbOptions>(Configuration.GetSection("RethinkDbStaging"));
+    }
+    services.AddSingleton<IRethinkDbConnectionFactory, RethinkDbConnectionFactory>();
+ 
+    services.AddSingleton<IRethinkDbStore, RethinkDbStore>();
+}
+```
+
+Note that we've set `ENV ASPNETCORE_ENVIRONMENT="Staging"` in `TokenGen.dockerfile`.
+
+After running the deployment script use `docker service ls` command, you should get the following result:
+
+```bash
+ID            NAME           REPLICAS  IMAGE             COMMAND
+0184a1ou12ue  tokengen       3/3       tokengen-img
+157bd7yg7d60  rdb-secondary  2/2       rethinkdb:latest  rethinkdb --bind all --no-http-admin --join rdb-primary
+41eloiad4jgp  rdb-primary    2/2       rethinkdb:latest  rethinkdb --bind all --no-http-admin --join rdb-secondary
+67oci5m1wksi  rdb-proxy      1/1       rethinkdb:latest  rethinkdb proxy --bind all --join rdb-primary
+```
+
+If you access the RethinkDB web UI at `http://localhost:8080` you can notice that the `TokenStore` database have been created and the `Token` and `Issuer` tables have 4 replicas each.
+
