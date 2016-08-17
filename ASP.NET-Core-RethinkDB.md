@@ -14,7 +14,7 @@ If you want a scalable, fault tolerant database system for your ASP.NET Core app
 This guide shows you how to use RethinkDB from an ASP.NET Core and how to deploy your app along with a RethinkDB cluster using Docker for Windows and Docker Swarm mode. 
 We will be using the TokenGen app from the [Scale ASP.NET Core apps with Docker Swarm Mode](http://tutorials.pluralsight.com/microsoft-net/scale-asp-net-core-apps-with-docker-swarm-mode) guide and store the generated tokens along with the issuers in a RethinkDB database.
 
-## Setting up a RethinkDB Cluster on Docker Swarm Mode
+## Setting up a RethinkDB Cluster with Docker Swarm Mode
 
 First we need to enable Swarm Mode and create a dedicated network for our RethinkDB cluster:
 
@@ -314,9 +314,9 @@ When the `InitializeDatabase` runs, the tables are created by default with one s
 
 ## CRUD Operations
 
-When a TokenGen app instance starts it has to register in the database as a issuer, we will use the `MachineName` to identity the issuer. When docker starts a new container the `MachineName` get populated with the container ID.
+When a TokenGen app instance starts it has to register in the database as a issuer, we will use the `MachineName` to identity the issuer. When docker starts a new container, the `MachineName` get populated with the container ID so we will use this ID to track the load of each app instance.
 
-First we create an method to persist issuers:
+First we create a method to persist issuers:
 
 ```cs
 public class RethinkDbStore : IRethinkDbStore
@@ -352,7 +352,8 @@ public class RethinkDbStore : IRethinkDbStore
 }
 ```
 
-This method uses the `Issuer.Name` secondary index we created earlier to search for an issuer by name. If exists, will update the version and timestamp, else will insert a new one.
+This method uses the `Issuer.Name` secondary index we created earlier to search for an issuer by name. If exists, will update the version and timestamp, else will insert a new one. 
+Note that the update will only happen when you run the app from Visual Studio. On docker swarm, when you scale up a service, each instance has a unique ID.
 
 We can now call this method on application start:
 
@@ -416,3 +417,42 @@ public class TokenController : Controller
     }
 }
 ```
+
+What we've done so far is registering an app instance as issuer at startup and persist generated tokens. Let's proceed further by creating a report with each issuer and the numbers of tokens generated.
+
+First we create a `IssuerStatus` model to hold our report data:
+
+```cs
+    public class IssuerStatus
+    {
+        public string Name { get; set; }
+        public string Version { get; set; }
+        public DateTime RegisterDate { get; set; }
+        public long TotalTokensIssued { get; set; }
+    }
+``` 
+
+Then we we create a method in `RethinkDbStore` to build our report:
+
+```cs
+public List<IssuerStatus> GetIssuerStatus()
+{
+    var conn = _connectionFactory.CreateConnection();
+    Cursor<Issuer> all = R.Db(_dbName).Table(nameof(Issuer)).RunCursor<Issuer>(conn);
+    var list = all.OrderByDescending(f => f.Timestamp)
+        .Select(f => new IssuerStatus
+        {
+            Name = f.Name,
+            RegisterDate = f.Timestamp,
+            Version = f.Version,
+            TotalTokensIssued = R.Db(_dbName).Table(nameof(Token))
+                    .GetAll(f.Name)[new { index = nameof(Token.Issuer) }]
+                    .Count()
+                    .Run<long>(conn)
+        }).ToList();
+
+    return list;
+}
+```
+
+We are using the `Token.Issuer` secondary index to count all tokens belonging to the same issuer.
