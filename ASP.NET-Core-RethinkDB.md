@@ -558,7 +558,7 @@ If you access the RethinkDB web UI at `http://localhost:8080` you can notice tha
 
 ## Testing the Docker Swarm load balancer 
 
-Let's create a load test for our cluster to see how Docker Swarm distributes the load between our app instances. For this purpose we will use a Powershell workflow that will call `api/token` endpoint in parallel from 10 threads. After the load tests finishes we will call `api/issuer` endpoint to see how many tokens each app instance has generated.
+Let's create a load test for our cluster to see how Docker Swarm distributes the load between our app instances. For this purpose we will use a Powershell workflow that will call `api/token` endpoint in parallel from 10 threads. After the load tests finishes, we will call `api/issuer` endpoint to see how many tokens each app instance has generated.
 
 ```powershell
 workflow loadtest{
@@ -595,4 +595,36 @@ registerDate      : 2016-08-17T16:53:31.62Z
 totalTokensIssued : 179
 ```
 
-As you can see, the load balancer did a great job. We requested 500 tokens and each app container serviced an equal number of tokens.
+As you can see, the load balancer did a great job. We requested 500 tokens and each app container serviced a fair share of tokens.
+
+## Testing fault tolerance
+
+We can simulate failures in our system by using the `docker kill <container-id>` command. First we let's run `docker ps` to find out our containers ids:
+
+```
+CONTAINER ID        IMAGE                 COMMAND                  CREATED             STATUS
+d04aad77448a        tokengen-img:latest   "dotnet run"             2 hours ago         Up 2 hours
+f6adf92273de        tokengen-img:latest   "dotnet run"             2 hours ago         Up 2 hours
+cf3d85de52b4        tokengen-img:latest   "dotnet run"             2 hours ago         Up 2 hours
+18d0548c1dae        rethinkdb:latest      "rethinkdb proxy --bi"   3 hours ago         Up 3 hours
+7f14aa948092        rethinkdb:latest      "rethinkdb --bind all"   3 hours ago         Up 3 hours
+c38e7337d9f6        rethinkdb:latest      "rethinkdb --bind all"   3 hours ago         Up 3 hours
+9fbbc3b72c18        rethinkdb:latest      "rethinkdb --bind all"   3 hours ago         Up 3 hours
+bb0c58d3c26d        rethinkdb:latest      "rethinkdb --bind all"   3 hours ago         Up 3 hours
+```
+
+While the load test is running let's kill an app instance using `docker kill d04aad77448a`. 
+If we run `docker ps` once more, we will notice that the Docker Swarm engine has detected that one of the tokengen instance is down and he promptly started another one.
+
+```
+CONTAINER ID        IMAGE                 COMMAND                  CREATED             STATUS
+ec585e44960e        tokengen-img:latest   "dotnet run"             4 seconds ago       Up 1 seconds
+d04aad77448a        tokengen-img:latest   "dotnet run"             2 hours ago         Exited (137) 7 seconds ago
+f6adf92273de        tokengen-img:latest   "dotnet run"             2 hours ago         Up 2 hours
+cf3d85de52b4        tokengen-img:latest   "dotnet run"             2 hours ago         Up 2 hours
+``` 
+
+As soon as the new instance is up, the load balancer will start distributing requests to it. You will notice that issuer `ec585e44960e` is showing up in the issuers load test result.
+
+
+ 
