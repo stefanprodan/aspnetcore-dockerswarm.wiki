@@ -310,4 +310,67 @@ public void Configure(IApplicationBuilder app, IHostingEnvironment env, ILoggerF
 }
 ```
 
-When the `InitializeDatabase` runs, the tables are created by default with one shard and one replica. We've setup earlier a RethinkDB cluster with 4 nodes, to make our tables fault tolerant we need to replicate our data on all 4 nodes. After the database initialization we can call `store.Reconfigure(shards = 1, replicas = 4)`.
+When the `InitializeDatabase` runs, the tables are created by default with one shard and one replica. We've setup earlier a RethinkDB cluster with 4 nodes, to make our tables fault tolerant we need to replicate our data on all 4 nodes. In order to do this, after the database initialization we can call `store.Reconfigure(shards = 1, replicas = 4)`.
+
+## CRUD Operations
+
+When a TokenGen app instance starts it has to register in the database as a issuer, we will use the `MachineName` to identity the issuer. When docker starts a new container the `MachineName` get populated with the container ID.
+
+First we create an method to persist issuers:
+
+```cs
+public class RethinkDbStore : IRethinkDbStore
+{
+    //..
+
+    public string InsertOrUpdateIssuer(Issuer issuer)
+    {
+        var conn = _connectionFactory.CreateConnection();
+        Cursor<Issuer> all = R.Db(_dbName).Table(nameof(Issuer))
+            .GetAll(issuer.Name)[new { index = nameof(Issuer.Name) }]
+            .Run<Issuer>(conn);
+
+        var issuers = all.ToList();
+
+        if (issuers.Count > 0)
+        {
+            // update
+            R.Db(_dbName).Table(nameof(Issuer)).Get(issuers.First().Id).Update(issuer).RunResult(conn);
+
+            return issuers.First().Id;
+        }
+        else
+        {
+            // insert
+            var result = R.Db(_dbName).Table(nameof(Issuer))
+                .Insert(issuer)
+                .RunResult(conn);
+
+            return result.GeneratedKeys.First().ToString();
+        }
+    }
+}
+```
+
+This method uses the `Issuer.Name` secondary index we created earlier to search for a Issuer by name. If exists, will update the version and timestamp, else will insert a new one.
+
+We can now call this method on application start:
+
+```cs
+public void Configure(IApplicationBuilder app, IHostingEnvironment env, ILoggerFactory loggerFactory, 
+    IRethinkDbStore store)
+{
+    //...
+
+    // create TokenStore database, tables and indexes if not exists
+    store.InitializeDatabase();
+
+    // register issuer
+    store.InsertOrUpdateIssuer(new Issuer
+    {
+        Name = Environment.MachineName,
+        Version = PlatformServices.Default.Application.ApplicationVersion,
+        Timestamp = DateTime.UtcNow
+    });
+}
+```
