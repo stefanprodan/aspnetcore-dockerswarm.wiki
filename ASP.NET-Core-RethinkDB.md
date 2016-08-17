@@ -487,7 +487,7 @@ public class IssuerController : Controller
 }
 ```
 
-## Load testing 
+## Running the app service on Docker Swarm 
 
 Let's deploy the TokenGen app to docker swarm like we did in the previous guide. Create a Powershell script with the following content: 
 
@@ -502,6 +502,7 @@ if(docker images -q tokengen-img){
 # create and start tokengen service
 docker service create --publish 5000:5000 --name tokengen --network rdb-net tokengen-img
 
+# wait for the database initialization to finish
 Start-Sleep -s 10
 
 # scale x3
@@ -536,8 +537,7 @@ public void ConfigureServices(IServiceCollection services)
     {
         services.Configure<RethinkDbOptions>(Configuration.GetSection("RethinkDbStaging"));
     }
-    services.AddSingleton<IRethinkDbConnectionFactory, RethinkDbConnectionFactory>();
- 
+    services.AddSingleton<IRethinkDbConnectionFactory, RethinkDbConnectionFactory>(); 
     services.AddSingleton<IRethinkDbStore, RethinkDbStore>();
 }
 ```
@@ -554,5 +554,5 @@ ID            NAME           REPLICAS  IMAGE             COMMAND
 67oci5m1wksi  rdb-proxy      1/1       rethinkdb:latest  rethinkdb proxy --bind all --join rdb-primary
 ```
 
-If you access the RethinkDB web UI at `http://localhost:8080` you can notice that the `TokenStore` database have been created and the `Token` and `Issuer` tables have 4 replicas each.
+If you access the RethinkDB web UI at `http://localhost:8080` you can notice that the `TokenStore` database has been created and the `Token` and `Issuer` tables have 4 replicas each.
 
