@@ -79,6 +79,15 @@ docker service create --name rdb-proxy --network rdb-net --publish 8080:8080 --p
 
 Open a browser and navigate to `http://localhost:8080` to check the cluster state. In the servers page you should see 4 servers connected to the cluster.
 
+if we run `docker service ls` we should get:
+
+```bash
+ID            NAME           REPLICAS  IMAGE             COMMAND
+157bd7yg7d60  rdb-secondary  2/2       rethinkdb:latest  rethinkdb --bind all --no-http-admin --join rdb-primary
+41eloiad4jgp  rdb-primary    2/2       rethinkdb:latest  rethinkdb --bind all --no-http-admin --join rdb-secondary
+67oci5m1wksi  rdb-proxy      1/1       rethinkdb:latest  rethinkdb proxy --bind all --join rdb-primary
+```
+
 ## Connecting to RethinkDB from ASP.NET Core
 
 Open the TokenGen project from the previous [guide](http://tutorials.pluralsight.com/microsoft-net/scale-asp-net-core-apps-with-docker-swarm-mode) and install the RethinkDB driver NuGet package:
