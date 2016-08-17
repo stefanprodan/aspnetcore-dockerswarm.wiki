@@ -352,7 +352,7 @@ public class RethinkDbStore : IRethinkDbStore
 }
 ```
 
-This method uses the `Issuer.Name` secondary index we created earlier to search for a Issuer by name. If exists, will update the version and timestamp, else will insert a new one.
+This method uses the `Issuer.Name` secondary index we created earlier to search for an issuer by name. If exists, will update the version and timestamp, else will insert a new one.
 
 We can now call this method on application start:
 
@@ -372,5 +372,47 @@ public void Configure(IApplicationBuilder app, IHostingEnvironment env, ILoggerF
         Version = PlatformServices.Default.Application.ApplicationVersion,
         Timestamp = DateTime.UtcNow
     });
+}
+```
+
+Now that we've implemented the issuers persistence we can do the same for the tokens by adding the following method to `RethinkDbStore`:
+
+```cs
+public void InserToken(Token token)
+{
+    var conn = _connectionFactory.CreateConnection();
+    var result = R.Db(_dbName).Table(nameof(Token))
+        .Insert(token)
+        .RunResult(conn);
+}
+```
+
+Edit the `TokenController` and call `InsertToken` before sending the token to the client:
+
+```cs
+[Route("api/[controller]")]
+public class TokenController : Controller
+{
+    private IRethinkDbStore _store;
+
+    public TokenController(IRethinkDbStore store)
+    {
+        _store = store;
+    }
+
+    [HttpGet]
+    public Token Get()
+    {
+        var token = new Token
+        {
+            Id = Guid.NewGuid().ToString(),
+            Expires = DateTime.UtcNow.AddHours(1),
+            Issuer = Environment.MachineName
+        };
+
+        _store.InserToken(token);
+
+        return token;
+    }
 }
 ```
