@@ -647,7 +647,6 @@ public class RdbController : Controller
 {
     private IRethinkDbStore _store;
 
-
     public RdbController(IRethinkDbStore store)
     {
         _store = store;
@@ -657,7 +656,6 @@ public class RdbController : Controller
     public void Reconfigure(int shards, int replicas)
     {
         _store.Reconfigure(shards, replicas);
-
     }
 }
 ``` 
@@ -669,3 +667,5 @@ Invoke-RestMethod http://localhost:8452/api/rdb/reconfigure/1/4
 ```
 
 ![rdb-4](https://github.com/stefanprodan/aspnetcore-dockerswarm/blob/master/res/rdb-4.png?raw=true)
+
+Reconfiguration is done and our cluster is healthy again. 
