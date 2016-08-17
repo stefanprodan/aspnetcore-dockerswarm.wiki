@@ -632,11 +632,11 @@ Next let's see how RethinkDB cluster can cope with server failures. Open the Ret
 
 Now let's bring down the server that holds the primary replica with `docker kill 7f14aa948092`. As soon as the server becomes unavailable, the RethinkDB automatic fail-over kicks in and elects one of the remaining  servers to act as primary replica.
 
-![rdb-2](https://github.com/stefanprodan/aspnetcore-dockerswarm/blob/master/res/rdb-1.png?raw=true)
+![rdb-2](https://github.com/stefanprodan/aspnetcore-dockerswarm/blob/master/res/rdb-2.png?raw=true)
 
 In the same time, Docker Swarm has lunch a new RethinkDB server to replace the one that went down. If you look in the RethinkDB web UI server list, you will notice that we still have 4 servers but one of them doesn't hold any data. 
 
-![rdb-3](https://github.com/stefanprodan/aspnetcore-dockerswarm/blob/master/res/rdb-1.png?raw=true)
+![rdb-3](https://github.com/stefanprodan/aspnetcore-dockerswarm/blob/master/res/rdb-3.png?raw=true)
 
 In order to fully restore our cluster state, we have to reconfigure the replicas and expand to the new server. 
 For this purpose I've created a `RdbController` in TokenGen app that calls `RethinkDbStore.Reconfigure` method:
