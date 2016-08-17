@@ -18,7 +18,7 @@ We will be using the TokenGen app from the [Scale ASP.NET Core apps with Docker 
 
 First we need to enable Swarm Mode and create a dedicated network for our RethinkDB cluster:
 
-```bash
+```powershell
 # initialize swarm
 docker swarm init
 
@@ -28,21 +28,21 @@ docker network create --driver overlay rdb-net
 
 We start building our RethinkDB cluster by running a single RethinkDB server, we will remove this instance later on:
 
-```bash
+```powershell
 # create and start rethinkdb primary 
 docker service create --name rdb-primary --network rdb-net --replicas 1 rethinkdb:latest rethinkdb --bind all --no-http-admin
 ```
 
 Now we can create a secondary RethinkDB node that will join the `rdb-primary` node and form a cluster:
 
-```bash
+```powershell
 # create and start rethinkdb secondary
 docker service create --name rdb-secondary --network rdb-net --replicas 1 rethinkdb:latest rethinkdb --bind all --no-http-admin --join rdb-primary
 ```
 
 Scale the secondary node so we can have a minimum of 3 nodes needed for RethinkDB automatic fail-over mechanism:
 
-```bash
+```powershell
 # up 3 nodes (primary + two secondary) to enable automatic failover
 docker service scale rdb-secondary=2
 ```
@@ -53,7 +53,7 @@ If for some reason `rdb-primary` container crashes, the Docker Swarm engine will
 
 To resolve this issue we have to remove the `rdb-primary` service and recreate it with the `join` command like so:
 
-```bash
+```powershell
 # remove primary
 docker service rm rdb-primary
 
@@ -63,7 +63,7 @@ docker service create --name rdb-primary --network rdb-net --replicas 1 rethinkd
 
 Now we can also scale the primary node:
 
-```bash
+```powershell
 # start two rdb-primary instances
 docker service scale rdb-primary=2
 ```
@@ -72,7 +72,7 @@ At this point we have 4 nodes in our cluster, two `rdb-primary` and two `rdb-sec
 
 Last step is to create a RethinkDB proxy node, we expose port 8080 for the web admin and port 28015 so we can connect to the cluster from our app:
 
-```bash
+```powershell
 # create and start rethinkdb proxy 
 docker service create --name rdb-proxy --network rdb-net --publish 8080:8080 --publish 28015:28015 rethinkdb:latest rethinkdb proxy --bind all --join rdb-primary
 ```
@@ -81,7 +81,7 @@ Open a browser and navigate to `http://localhost:8080` to check the cluster stat
 
 if we run `docker service ls` we should get:
 
-```bash
+```
 ID            NAME           REPLICAS  IMAGE             COMMAND
 157bd7yg7d60  rdb-secondary  2/2       rethinkdb:latest  rethinkdb --bind all --no-http-admin --join rdb-primary
 41eloiad4jgp  rdb-primary    2/2       rethinkdb:latest  rethinkdb --bind all --no-http-admin --join rdb-secondary
@@ -92,7 +92,7 @@ ID            NAME           REPLICAS  IMAGE             COMMAND
 
 Open the TokenGen project from the previous [guide](http://tutorials.pluralsight.com/microsoft-net/scale-asp-net-core-apps-with-docker-swarm-mode) and install the RethinkDB driver NuGet package:
 
-```bash
+```
 Install-Package RethinkDb.Driver
 ```
 
@@ -491,7 +491,7 @@ public class IssuerController : Controller
 
 Let's deploy the TokenGen app to docker swarm like we did in the previous guide. Create a Powershell script with the following content: 
 
-```bash
+```powershell
 # build tokengen image
 if(docker images -q tokengen-img){
     "using existing tokengen image" 
@@ -546,7 +546,7 @@ Note that we've set `ENV ASPNETCORE_ENVIRONMENT="Staging"` in `TokenGen.dockerfi
 
 After running the deployment script use `docker service ls` command, you should get the following result:
 
-```bash
+```
 ID            NAME           REPLICAS  IMAGE             COMMAND
 0184a1ou12ue  tokengen       3/3       tokengen-img
 157bd7yg7d60  rdb-secondary  2/2       rethinkdb:latest  rethinkdb --bind all --no-http-admin --join rdb-primary
@@ -556,3 +556,43 @@ ID            NAME           REPLICAS  IMAGE             COMMAND
 
 If you access the RethinkDB web UI at `http://localhost:8080` you can notice that the `TokenStore` database has been created and the `Token` and `Issuer` tables have 4 replicas each.
 
+## Testing the Docker Swarm load balancer 
+
+Let's create a load test for our cluster to see how Docker Swarm distributes the load between our app instances. For this purpose we will use a Powershell workflow that will call `api/token` endpoint in parallel from 10 threads. After the load tests finishes we will call `api/issuer` endpoint to see how many tokens each app instance has generated.
+
+```powershell
+workflow loadtest{
+    Param($Iterations)
+
+    $array = 1..$Iterations
+
+    foreach -Parallel -ThrottleLimit 10 ($i in $array){
+        Invoke-RestMethod http://localhost:5000/api/token
+    }
+
+    Invoke-RestMethod http://localhost:5000/api/issuer
+}
+
+loadtest 500
+```
+
+This is the load test result on my PC:
+
+```
+name              : d04aad77448a
+version           : 1.0.1.0
+registerDate      : 2016-08-17T16:53:40.321Z
+totalTokensIssued : 160
+
+name              : f6adf92273de
+version           : 1.0.1.0
+registerDate      : 2016-08-17T16:53:40.22Z
+totalTokensIssued : 161
+
+name              : cf3d85de52b4
+version           : 1.0.1.0
+registerDate      : 2016-08-17T16:53:31.62Z
+totalTokensIssued : 179
+```
+
+As you can see, the load balancer did a great job. We requested 500 tokens and each app container serviced an equal number of tokens.
