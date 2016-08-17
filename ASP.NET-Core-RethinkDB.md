@@ -209,7 +209,7 @@ public class Token
 }
 ```
 
-Now we will create a service that exposes a method to create the `TokenStore` database, `Token` and `Issuer` tables and also indexes for these two tables:
+Now we will create a service that uses the RethinkDb connection factory and implements the database initialization logic:
 
 ```cs
 public class RethinkDbStore : IRethinkDbStore
@@ -285,3 +285,29 @@ public class RethinkDbStore : IRethinkDbStore
     }
 }
 ```
+
+The `InitializeDatabase` method checks if the TokenStore database, tables and indexes are present on the cluster, if they are missing then it will create them. Because these operations are expensive you should call this method only once at application start.
+
+On application startup, create a singleton instance of `IRethinkDbStore` and invoke `InitializeDatabase`:
+
+```cs
+public void ConfigureServices(IServiceCollection services)
+{
+    //...
+
+    services.Configure<RethinkDbOptions>(Configuration.GetSection("RethinkDbDev"));
+    services.AddSingleton<IRethinkDbConnectionFactory, RethinkDbConnectionFactory>();
+ 
+    services.AddSingleton<IRethinkDbStore, RethinkDbStore>();
+}
+
+public void Configure(IApplicationBuilder app, IHostingEnvironment env, ILoggerFactory loggerFactory, 
+    IRethinkDbStore store)
+{
+    //...
+
+    store.InitializeDatabase();
+
+}
+```
+
