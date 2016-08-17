@@ -599,7 +599,7 @@ As you can see, the load balancer did a great job. We requested 500 tokens and e
 
 ## Testing fault tolerance
 
-We can simulate failures in our system by using the `docker kill <container-id>` command. First we let's run `docker ps` to find out our containers ids:
+We can simulate failures in our system by using the `docker kill <container-id>` command. First let's run `docker ps` to find out our containers ids:
 
 ```
 CONTAINER ID        IMAGE                 COMMAND                  CREATED             STATUS
@@ -624,7 +624,40 @@ f6adf92273de        tokengen-img:latest   "dotnet run"             2 hours ago  
 cf3d85de52b4        tokengen-img:latest   "dotnet run"             2 hours ago         Up 2 hours
 ``` 
 
-As soon as the new instance is up, the load balancer will start distributing requests to it. You will notice that issuer `ec585e44960e` is showing up in the issuers load test result.
+As soon as the new instance is up, the load balancer will start distributing requests to it. You will notice that id `ec585e44960e` is showing up in the issuers load test result.
+
+Next let's see how RethinkDB cluster can cope with server failures. Open the RethinkDB web UI and go to the `Token` table details page. Locate the `Servers used by this table` section and look for the server name that holds the `Primary replica`. The server name should be in this format `<container id>_<random letters>`. 
+
+Now let's bring down the server that holds the primary replica with `docker kill 7f14aa948092`. As soon as the server becomes unavailable, the RethinkDB automatic fail-over kicks in and elects one of the remaining  servers to act as primary replica.
+
+In the same time, Docker Swarm has lunch a new RethinkDB server to replace the one that went down. If you look in the RethinkDB web UI server list, you will notice that we still have 4 servers but one of them doesn't hold any data. 
+
+In order to fully restore our cluster state, we have to reconfigure the replicas and expand to the new server. 
+For this purpose I've created a `RdbController` in TokenGen app that calls `RethinkDbStore.Reconfigure` method:
+
+```cs
+[Route("api/[controller]")]
+public class RdbController : Controller
+{
+    private IRethinkDbStore _store;
 
 
- 
+    public RdbController(IRethinkDbStore store)
+    {
+        _store = store;
+    }
+
+    [Route("[action]/{shards:int}/{replicas:int}")]
+    public void Reconfigure(int shards, int replicas)
+    {
+        _store.Reconfigure(shards, replicas);
+
+    }
+}
+``` 
+
+We can now call the `api/rdb/reconfigure` from Powershell like this:
+
+```powershell
+Invoke-RestMethod http://localhost:8452/api/rdb/reconfigure/1/4
+```
