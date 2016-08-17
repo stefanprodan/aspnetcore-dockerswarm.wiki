@@ -663,7 +663,7 @@ public class RdbController : Controller
 We can now call the `api/rdb/reconfigure` from Powershell like this:
 
 ```powershell
-Invoke-RestMethod http://localhost:8452/api/rdb/reconfigure/1/4
+Invoke-RestMethod http://localhost:5000/api/rdb/reconfigure/1/4
 ```
 
 ![rdb-4](https://github.com/stefanprodan/aspnetcore-dockerswarm/blob/master/res/rdb-4.png?raw=true)
