@@ -152,7 +152,6 @@ Open `appsettings.json` and add the RethinkDB cluster connection data:
 
 ```json
   "RethinkDbDev": {
-    "Application": "TokenGen.Debug",
     "Host": "localhost",
     "Port": 28015,
     "Timeout": 10,
