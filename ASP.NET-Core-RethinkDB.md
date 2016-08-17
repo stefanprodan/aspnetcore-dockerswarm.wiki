@@ -183,3 +183,105 @@ public void Configure(IApplicationBuilder app, IHostingEnvironment env, ILoggerF
     con.CheckOpen();
 }
 ```
+
+##  Database initialization
+
+The TokenGen app logic involves two entities: token and issuer. Tokens are issued by an app instance (issuer) to a client by calling the `/api/token` endpoint. We will create a database to store these two entries.
+
+First we create a class for each entity:
+
+```cs
+public class Issuer
+{
+    [JsonProperty("id", NullValueHandling = NullValueHandling.Ignore)]
+    public string Id { get; set; }
+    public string Name { get; set; }
+    public string Version { get; set; }
+    public DateTime Timestamp { get; set; }
+}
+
+public class Token
+{
+    [JsonProperty("id", NullValueHandling = NullValueHandling.Ignore)]
+    public string Id { get; set; }
+    public DateTime Expires { get; set; }
+    public string Issuer { get; set; }
+}
+```
+
+Now we will create a service that exposes a method to create the `TokenStore` database, `Token` and `Issuer` tables and also indexes for these two tables:
+
+```cs
+public class RethinkDbStore : IRethinkDbStore
+{
+    private static IRethinkDbConnectionFactory _connectionFactory;
+    private static RethinkDB R = RethinkDB.R;
+    private string _dbName;
+
+    public RethinkDbStore(IRethinkDbConnectionFactory connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
+        _dbName = connectionFactory.GetOptions().Database;
+    }
+
+    public void InitializeDatabase()
+    {
+        // database
+        CreateDb(_dbName);
+
+        // tables
+        CreateTable(_dbName, nameof(Token));
+        CreateTable(_dbName, nameof(Issuer));
+
+        // indexes
+        CreateIndex(_dbName, nameof(Token), nameof(Token.Issuer));
+        CreateIndex(_dbName, nameof(Issuer), nameof(Issuer.Name));
+
+    }
+
+    protected void CreateDb(string dbName)
+    {
+        var conn = _connectionFactory.CreateConnection();
+        var exists = R.DbList().Contains(db => db == dbName).Run(conn);
+
+        if (!exists)
+        {
+            R.DbCreate(dbName).Run(conn);
+            R.Db(dbName).Wait_().Run(conn);
+        }
+    }
+
+    protected void CreateTable(string dbName, string tableName)
+    {
+        var conn = _connectionFactory.CreateConnection();
+        var exists = R.Db(dbName).TableList().Contains(t => t == tableName).Run(conn);
+        if (!exists)
+        {
+            R.Db(dbName).TableCreate(tableName).Run(conn);
+            R.Db(dbName).Table(tableName).Wait_().Run(conn);
+        }
+    }
+
+    protected void CreateIndex(string dbName, string tableName, string indexName)
+    {
+        var conn = _connectionFactory.CreateConnection();
+        var exists =  R.Db(dbName).Table(tableName).IndexList().Contains(t => t == indexName).Run(conn);
+        if (!exists)
+        {
+            R.Db(dbName).Table(tableName).IndexCreate(indexName).Run(conn);
+            R.Db(dbName).Table(tableName).IndexWait(indexName).Run(conn);
+        }
+    }
+
+    public void Reconfigure(int shards, int replicas)
+    {
+        var conn = _connectionFactory.CreateConnection();
+        var tables = R.Db(_dbName).TableList().Run(conn);
+        foreach (string table in tables)
+        {
+            R.Db(_dbName).Table(table).Reconfigure().OptArg("shards", shards).OptArg("replicas", replicas).Run(conn);
+            R.Db(_dbName).Table(table).Wait_().Run(conn);
+        }
+    }
+}
+```
