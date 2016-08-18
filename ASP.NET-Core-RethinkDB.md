@@ -1,4 +1,4 @@
-# Working with ASP.NET Core and RethinkDB
+# Build a scalable, fault tolerant system with ASP.NET Core and RethinkDB on Docker Swarm mode
 
 RethinkDB is an open source distributed document-oriented database. As most NoSQL databases, it stores JSON documents with no required schema or table structure. 
 
