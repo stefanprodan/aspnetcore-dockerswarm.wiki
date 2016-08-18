@@ -72,7 +72,7 @@ ID            NAME           REPLICAS  IMAGE             COMMAND
 67oci5m1wksi  rdb-proxy      1/1       rethinkdb:latest  rethinkdb proxy --bind all --join rdb-primary
 ```
 
-I've compiled all the above commands into a Powershell script that runs the RethinkDB on Docker for Windows. Here is the script:
+I've compiled all the above commands into a Powershell script that runs the RethinkDB cluster on Docker for Windows. Here is the script:
 
 **rethinkdb-swarm-up.ps1**
 ```powershell
