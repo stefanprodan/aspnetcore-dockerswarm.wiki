@@ -11,7 +11,7 @@ What makes RethinkDB great:
 
 If you want a scalable, fault tolerant database system for your ASP.NET Core applications then you should consider using RethinkDB. 
 
-This guide shows you how to use RethinkDB from an ASP.NET Core and how to deploy your app along with a RethinkDB cluster using Docker for Windows and Docker Swarm mode. 
+This guide shows you how to use RethinkDB with ASP.NET Core and how to deploy your app along with a RethinkDB cluster using Docker for Windows and Docker Swarm mode. 
 We will be using the TokenGen app from the [Scale ASP.NET Core apps with Docker Swarm Mode](http://tutorials.pluralsight.com/microsoft-net/scale-asp-net-core-apps-with-docker-swarm-mode) guide and store the generated tokens along with the issuers in a RethinkDB database.
 
 ## Setting up a RethinkDB Cluster with Docker Swarm Mode
