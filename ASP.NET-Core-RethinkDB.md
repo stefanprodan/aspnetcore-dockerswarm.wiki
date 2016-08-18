@@ -323,7 +323,7 @@ When the `InitializeDatabase` runs, the tables are created by default with one s
 
 ## CRUD Operations
 
-When a TokenGen app instance starts it has to register in the database as a issuer, we will use the `MachineName` to identity the issuer. When docker starts a new container, the `MachineName` get populated with the container ID so we will use this ID to track the load of each app instance.
+When a TokenGen app instance starts it has to register in the database as an issuer, we will use the `MachineName` to identity the issuer. When docker starts a new container, the `MachineName` gets populated with the container ID, so we will use this ID to track the load of each app instance.
 
 First we create a method to persist issuers:
 
@@ -361,7 +361,7 @@ public class RethinkDbStore : IRethinkDbStore
 }
 ```
 
-This method uses the `Issuer.Name` secondary index we created earlier to search for an issuer by name. If exists, will update the version and timestamp, else will insert a new one. 
+This method uses the `Issuer.Name` secondary index we created earlier to search for an issuer by name. If the issuer exists, it will update the version and timestamp, else it will insert a new one. 
 Note that the update will only happen when you run the app from Visual Studio. On docker swarm, when you scale up a service, each instance has a unique ID.
 
 We can now call this method on application start:
@@ -558,7 +558,7 @@ If you access the RethinkDB web UI at `http://localhost:8080` you can notice tha
 
 ## Testing the Docker Swarm load balancer 
 
-Let's create a load test for our cluster to see how Docker Swarm distributes the load between our app instances. For this purpose we will use a Powershell workflow that will call `api/token` endpoint in parallel from 10 threads. After the load tests finishes, we will call `api/issuer` endpoint to see how many tokens each app instance has generated.
+Create a load test for our cluster to see how Docker Swarm distributes the load between our app instances. For this purpose we will use a Powershell workflow that will call `api/token` endpoint in parallel, from 10 threads. After the load tests finishes, we'll call `api/issuer` endpoint to see how many tokens each app instance has generated.
 
 ```powershell
 workflow loadtest{
@@ -614,7 +614,7 @@ bb0c58d3c26d        rethinkdb:latest      "rethinkdb --bind all"   3 hours ago  
 ```
 
 While the load test is running let's kill an app instance using `docker kill d04aad77448a`. 
-If we run `docker ps` once more, we will notice that the Docker Swarm engine has detected that one of the tokengen instance is down and he promptly started another one.
+If we run `docker ps` once more, we'll notice that the Docker Swarm engine has detected that one of the tokengen instance is down so he promptly started another one.
 
 ```
 CONTAINER ID        IMAGE                 COMMAND                  CREATED             STATUS
@@ -624,7 +624,7 @@ f6adf92273de        tokengen-img:latest   "dotnet run"             2 hours ago  
 cf3d85de52b4        tokengen-img:latest   "dotnet run"             2 hours ago         Up 2 hours
 ``` 
 
-As soon as the new instance is up, the load balancer will start distributing requests to it. You will notice that id `ec585e44960e` is showing up in the issuers load test result.
+As soon as the new instance is up, the load balancer will start distribute requests to it. You'll notice that id `ec585e44960e` is showing up in the issuers load test result.
 
 Next let's see how RethinkDB cluster can cope with server failures. Open the RethinkDB web UI and go to the `Token` table details page. Locate the `Servers used by this table` section and look for the server name that holds the `Primary replica`. The server name should be in this format `<container id>_<random letters>`. 
 
@@ -634,7 +634,7 @@ Now let's bring down the server that holds the primary replica with `docker kill
 
 ![rdb-2](https://github.com/stefanprodan/aspnetcore-dockerswarm/blob/master/res/rdb-2.png?raw=true)
 
-In the same time, Docker Swarm has lunch a new RethinkDB server to replace the one that went down. If you look in the RethinkDB web UI server list, you will notice that we still have 4 servers but one of them doesn't hold any data. 
+In the same time, Docker Swarm has lunch a new RethinkDB server to replace the one that went down. If you look in the RethinkDB web UI server list, you'll notice that we still have 4 servers, but one of them doesn't hold any data. 
 
 ![rdb-3](https://github.com/stefanprodan/aspnetcore-dockerswarm/blob/master/res/rdb-3.png?raw=true)
 
