@@ -669,3 +669,10 @@ Invoke-RestMethod http://localhost:5000/api/rdb/reconfigure/1/4
 ![rdb-4](https://github.com/stefanprodan/aspnetcore-dockerswarm/blob/master/res/rdb-4.png?raw=true)
 
 Reconfiguration is done and our cluster is healthy again. 
+
+## Conclusion
+
+Scalability and fault tolerance can be easily achieved nowadays if you use the right tools. For a production environment, you'll have to setup a DNS server, a reverse proxy and at least 3 Docker Swarm nodes to host the app and RethinkDB services. This will be the subject for another article.
+
+The TokenGen project and all PowerShell scripts can be found on GitHub in this public [repository](https://github.com/stefanprodan/aspnetcore-dockerswarm).
+
