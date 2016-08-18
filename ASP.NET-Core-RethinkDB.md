@@ -70,7 +70,7 @@ docker service scale rdb-primary=2
 
 At this point we have 4 nodes in our cluster, two `rdb-primary` and two `rdb-secondary`. We can further scale any of these two services and they will all join our cluster. If a `rdb-primary` or `rdb-secondary` instance crashes, the Docker Swarm will automatically start another container that will join our current cluster.
 
-Last step is to create a RethinkDB proxy node, we expose port 8080 for the web admin and port 28015 so we can connect to the cluster from our app:
+Last step is to create a RethinkDB proxy node, we expose port 8080 for the web admin and port 28015 so we can connect to the cluster from our app. Note that you don't have to expose port 28015 if your application runs inside the swarm. I'm exposing this port so I can connect to the cluster while debugging in VS.NET.
 
 ```powershell
 # create and start rethinkdb proxy 
